@@ -83,12 +83,13 @@ def event_message(event: str, **fields: object) -> str:
 
 def _variant_key(job_request: dict[str, Any]) -> str:
     payload = {
+        "job_id": job_request.get("job", {}).get("job_id") or uuid.uuid4().hex,
         "inputs": job_request.get("inputs") or {},
         "parameters": job_request.get("job", {}).get("parameters") or {},
     }
     digest = hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    ).hexdigest()[:10]
+    ).hexdigest()[:16]
     return f"default-{digest}"
 
 
