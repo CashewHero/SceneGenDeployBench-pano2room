@@ -3,7 +3,7 @@ FROM pytorch/pytorch:2.1.2-cuda11.8-cudnn8-devel AS builder
 WORKDIR /app/model_repo
 
 # Build from the repository root:
-# docker build -f runner_wrapper/Dockerfile -t scenegendeploybench-pano2room:0.1.5 .
+# docker build -f runner_wrapper/Dockerfile -t scenegendeploybench-pano2room:0.1.6 .
 COPY requirements.txt requirements_git.txt /app/model_repo/
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -23,13 +23,16 @@ ENV PATH=/opt/runner/bin:${PATH}
 
 RUN python -m venv --system-site-packages ${VIRTUAL_ENV}
 
+# Keep the Torch ABI used to compile the CUDA extensions.
+RUN printf '%s\n' 'torch==2.1.2' 'torchvision==0.16.2' 'triton==2.1.0' > /tmp/torch-constraints.txt
+
 ARG INSTALL_REQUIREMENTS=1
 RUN if [ "$INSTALL_REQUIREMENTS" = "1" ] && [ -f requirements_git.txt ]; then \
-      pip install --no-cache-dir -r requirements_git.txt; \
+      pip install --no-cache-dir -c /tmp/torch-constraints.txt -r requirements_git.txt; \
     fi
 RUN if [ "$INSTALL_REQUIREMENTS" = "1" ] && [ -f requirements.txt ]; then \
       grep -vE '^(--extra-index-url|torch[[:space:]]*$|torchvision[[:space:]]*$|triton[[:space:]]*$|xformers[[:space:]]*$)' requirements.txt > /tmp/requirements.txt; \
-      pip install --no-cache-dir --retries 2 --timeout 60 -r /tmp/requirements.txt; \
+      pip install --no-cache-dir --retries 2 --timeout 60 -c /tmp/torch-constraints.txt -r /tmp/requirements.txt; \
     fi
 
 FROM pytorch/pytorch:2.1.2-cuda11.8-cudnn8-runtime
@@ -63,7 +66,7 @@ ENV PYTHONUNBUFFERED=1
 ENV RUNNER_PORT=58090
 ENV RUNNER_NAME=pano2room
 ENV RUNNER_TYPE=generator
-ENV RUNNER_VERSION=0.1.5
+ENV RUNNER_VERSION=0.1.6
 ENV RUNNER_CONTRACT_VERSION=1
 ENV RUNNER_IDLE_TIMEOUT_SECONDS=900
 ENV RUNNER_ADAPTER=runner_wrapper.adapter:run_job
